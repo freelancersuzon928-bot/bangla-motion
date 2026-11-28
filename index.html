@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বাংলা কার্টুন ভিডিও (টেক্সট + ভয়েস)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0b0f1a; color:#e5e7eb; font-family:'Noto Sans Bengali',sans-serif; padding:16px; }
+  .wrap { max-width:960px; margin:0 auto; display:grid; grid-template-columns:1fr 360px; gap:20px; align-items:start; }
+  @media (max-width:820px) { .wrap { grid-template-columns:1fr; } }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .hint { font-size:13px; color:#94a3b8; line-height:1.8; }
+  textarea { width:100%; height:300px; background:#111827; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:10px; font-family:inherit; font-size:15px; line-height:1.7; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  button, input[type=file] { background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:8px 14px; font-family:inherit; font-size:14px; cursor:pointer; }
+  button:hover { border-color:#22d3ee; }
+  button.primary { background:#0891b2; border-color:#0891b2; }
+  .status { font-size:14px; color:#94a3b8; min-height:20px; margin-top:10px; line-height:1.6; }
+  .err { color:#f87171; }
+  .plan { font-size:13px; color:#94a3b8; margin-top:8px; line-height:1.7; }
+
+  #stage { position:relative; width:360px; height:640px; overflow:hidden; border-radius:14px; box-shadow:0 0 0 1px #334155, 0 20px 60px rgba(0,0,0,.5); background:#070b14; }
+  #root { position:absolute; left:0; top:0; width:1080px; height:1920px; transform:scale(0.3333); transform-origin:0 0; overflow:hidden; }
+  #bar { position:absolute; left:0; top:0; height:10px; width:0; z-index:50; background:linear-gradient(90deg,#22d3ee,#facc15); }
+  #hud { position:absolute; left:8px; bottom:6px; z-index:60; font-size:14px; color:#f8fafc; background:rgba(0,0,0,.5); padding:2px 8px; border-radius:6px; }
+  #cap { position:absolute; left:14px; right:14px; bottom:44px; z-index:40; display:none; background:#fff7ed; color:#1e1b4b; border:3px solid #1e1b4b; border-radius:16px; padding:12px 14px; font-family:'Noto Sans Bengali',sans-serif; font-weight:700; font-size:20px; line-height:1.5; text-align:center; }
+
+  .scene { position:absolute; inset:0; opacity:0; }
+  .cam { position:absolute; inset:0; transform-origin:50% 50%; }
+  .cam svg { position:absolute; left:0; top:0; }
+  .label { position:absolute; left:50%; top:200px; transform:translateX(-50%); white-space:nowrap; background:rgba(17,24,39,.85); color:#f8fafc; font-family:'Noto Sans Bengali',sans-serif; font-weight:700; font-size:40px; line-height:1.3; padding:14px 34px; border-radius:40px; opacity:0; z-index:20; }
+  .label:empty { display:none; }
+  .bubble { position:absolute; z-index:30; bottom:1240px; left:110px; width:860px; box-sizing:border-box; background:#fff7ed; border:4px solid #1e1b4b; border-radius:28px; padding:26px 30px; color:#1e1b4b; font-family:'Noto Sans Bengali',sans-serif; font-weight:700; font-size:46px; line-height:1.45; text-align:center; transform-origin:50% 100%; opacity:0; }
+  .bubble::after { content:''; position:absolute; left:calc(50% + var(--tx,0px) - 12px); bottom:-26px; width:24px; height:24px; background:#fff7ed; border-right:4px solid #1e1b4b; border-bottom:4px solid #1e1b4b; transform:rotate(45deg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>বাংলা কার্টুন ভিডিও</h1>
+    <div class="hint">
+      নিচের বক্সে গল্পের লেখা দাও। ভয়েস MP3 আপলোড করো। টুল লেখাকে ছোট ছোট অংশে ভাগ করে প্রতিটির জন্য একটা দৃশ্য বানায়: পরিবেশ, চরিত্র, কথার বাবল, হাঁটা ও অভিব্যক্তি। ভয়েস থাকলে সময় সেটার সাথে মেলে। পুরো পর্দায় লেখা আসে না, শুধু ছোট বাবলে।
+    </div>
+    <textarea id="text" spellcheck="false"></textarea>
+
+    <div class="row">
+      <label>ভয়েস ফাইল (MP3): <input type="file" id="audio" accept="audio/*"></label>
+    </div>
+    <div class="row">
+      <button id="build">↻ আবার বানাও</button>
+      <button id="play" class="primary">▶ চালাও</button>
+      <button id="rec" class="primary">⬇ ভিডিও ডাউনলোড</button>
+      <button id="stop">⏹ থামাও</button>
+    </div>
+    <div class="plan" id="plan"></div>
+    <div class="status" id="status">লেখা দাও, ভয়েস দাও, তারপর চালাও।</div>
+  </div>
+
+  <div id="stage">
+    <div id="root">
+      <div id="layer"></div>
+      <div id="bar"></div>
+    </div>
+    <div id="hud"></div>
+    <div id="cap"></div>
+  </div>
+</div>
+
+<audio id="player"></audio>
+
+<script>
+const SAMPLE_TEXT = `একটি ভবন যার নির্মাণ শুরু হয়েছিল এক দেশে, আর শেষ হয়েছিল আরেক দেশে। যে স্থপতি এর নকশা করেছিলেন, তিনি নিজের চোখে এর পূর্ণ রূপ দেখে যেতে পারেননি। আর আজ এই ভবনই একটি জাতির গণতন্ত্রের হৃৎস্পন্দন। এটা জাতীয় সংসদ ভবনের গল্প। গল্পের শুরু ১৯৬১ সালে। কিন্তু ইতিহাস অন্য পথে হাঁটল। ১৯৭১, রক্তক্ষয়ী মুক্তিযুদ্ধ। জন্ম নিল নতুন রাষ্ট্র বাংলাদেশ। অবশেষে এলো সেই দিন। ১৯৮২ সালের ২৮শে জানুয়ারি, নির্মাণকাজ শেষ হলো। জাতীয় সংসদ ভবন। বাংলাদেশের গর্ব।`;
+
+const SET = {
+  street: { sky:['#fb923c','#fde68a'], ground:'#57534e', props:
+    '<rect x="40" y="620" width="260" height="700" fill="#475569"/>' +
+    '<rect x="320" y="520" width="300" height="800" fill="#334155"/>' +
+    '<rect x="640" y="700" width="220" height="620" fill="#475569"/>' +
+    '<rect x="880" y="600" width="170" height="720" fill="#334155"/>' +
+    [[80,680],[80,820],[360,600],[440,600],[360,760],[440,760],[680,780],[760,780],[920,680],[920,820]]
+      .map(p => '<rect x="'+p[0]+'" y="'+p[1]+'" width="50" height="70" fill="#fde68a" opacity=".85"/>').join('') },
+  tea: { sky:['#7dd3fc','#c4f1f9'], ground:'#78350f', props:
+    '<polygon points="120,640 960,640 1020,780 60,780" fill="#dc2626"/>' +
+    '<rect x="180" y="820" width="720" height="480" fill="#92400e"/>' +
+    '<rect x="300" y="900" width="200" height="120" fill="#fde68a"/>' +
+    '<rect x="160" y="1080" width="760" height="60" fill="#78350f"/>' +
+    '<circle cx="800" cy="1020" r="50" fill="#94a3b8"/>' },
+  school: { sky:['#a7f3d0','#ecfdf5'], ground:'#854d0e', props:
+    '<rect x="120" y="500" width="840" height="400" rx="20" fill="#14532d" stroke="#a16207" stroke-width="24"/>' +
+    '<rect x="300" y="1080" width="480" height="50" fill="#a16207"/>' },
+  home: { sky:['#1e1b4b','#312e81'], ground:'#3730a3', props:
+    '<rect x="660" y="360" width="300" height="340" fill="#312e81" stroke="#c7d2fe" stroke-width="16"/>' +
+    '<circle cx="800" cy="500" r="70" fill="#fde047"/>' +
+    '<rect x="120" y="1080" width="520" height="160" rx="30" fill="#818cf8"/>' +
+    '<rect x="140" y="1000" width="160" height="90" rx="20" fill="#e0e7ff"/>' },
+  field: { sky:['#fde68a','#7dd3fc'], ground:'#4d7c0f', props:
+    '<circle cx="850" cy="380" r="110" fill="#fde047"/>' +
+    '<path d="M0,1180 Q300,980 620,1160 T1080,1120 L1080,1300 L0,1300Z" fill="#65a30d"/>' +
+    '<rect x="160" y="980" width="30" height="330" fill="#78350f"/>' +
+    '<circle cx="175" cy="900" r="120" fill="#166534"/>' },
+};
+const ROTATE = ['street', 'field', 'tea', 'school', 'home'];
+
+const SETTING_KEYS = [
+  [/স্কুল|শিক্ষক|ক্লাস|পড়|বই|শিখ/, 'school'],
+  [/চায়ের|দোকান|বাজার|কিনে|টাকা/, 'tea'],
+  [/রাত|ঘুম|শুয়ে|ঘরে|বাড়ি|ঘর/, 'home'],
+  [/মাঠ|গ্রাম|নদী|সকাল|সূর্য|আকাশ|ফুল|মুক্তি/, 'field'],
+  [/রাস্তা|শহর|ভবন|পথ|গাড়ি|সংসদ|নগর/, 'street'],
+];
+const JOY_RE = /খুশি|আনন্দ|জয়|সফল|ভালো|হাসি|গর্ব|শেষ হলো/;
+const WORRY_RE = /না[ ,।]|কিন্তু|চিন্তা|ভয়|দ্বিধা|কষ্ট|দুঃখ/;
+
+const W = 1080, H = 1920, FEET = 1300;
+const $ = s => document.querySelector(s);
+const layer = $('#layer');
+const bar = $('#bar');
+const hud = $('#hud');
+const statusEl = $('#status');
+const planEl = $('#plan');
+const audio = $('#player');
+
+let scenes = [], total = 1, running = false, startClock = 0, rafId = null;
+let recorder = null, chunks = [], screenStream = null;
+let audioLen = 0, refs = [];
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const clamp = (v,a,b) => Math.min(Math.max(v,a),b);
+const easeInOut = x => { x = clamp(x,0,1); return x < .5 ? 2*x*x : 1 - Math.pow(-2*x+2,2)/2; };
+const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+const plainLen = s => s.replace(/\s/g,'').length;
+const wordsOf = s => s.trim().split(/\s+/).filter(Boolean);
+
+// ---------- লেখা থেকে দৃশ্যের পরিকল্পনা ----------
+function splitChunks(text) {
+  const sents = text.split(/[।.!?\n]+/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  sents.forEach(s => {
+    const w = wordsOf(s);
+    if (w.length <= 12) { out.push(s); return; }
+    let cur = [];
+    w.forEach(word => {
+      cur.push(word);
+      if (cur.length >= 12 || (cur.length >= 8 && /[,;:]$/.test(word))) { out.push(cur.join(' ')); cur = []; }
+    });
+    if (cur.length) out.push(cur.join(' '));
+  });
+  return out;
+}
+
+// শব্দ মিললে সেই পরিবেশ; না মিললে প্রতি ৩টি দৃশ্যে পরিবেশ বদলায়
+function settingFor(text, index) {
+  for (const [re, name] of SETTING_KEYS) if (re.test(text)) return name;
+  return ROTATE[Math.floor(index / 3) % ROTATE.length];
+}
+
+function buildPlan(text) {
+  const list = splitChunks(text);
+  if (!list.length) return [];
+  const weights = list.map(c => Math.max(2, plainLen(c)));
+  const sum = weights.reduce((a,b) => a+b, 0);
+  let cursor = 0;
+  const base = [
+    { id:'a', x:330, outfit:'#ff6b6b', skin:'#f5c79a', hair:'#2b1d14' },
+    { id:'b', x:750, outfit:'#14b8a6', skin:'#e8b98a', hair:'#1f2937' },
+  ];
+
+  return list.map((line, i) => {
+    const dur = audioLen > 0 ? (weights[i]/sum) * audioLen : Math.max(2.5, weights[i]/10 + 1.5);
+    const setting = settingFor(line, i);
+    const speakerIdx = i % 2;
+    const sp = Object.assign({}, base[speakerIdx]);
+    const ot = Object.assign({}, base[1 - speakerIdx]);
+    const pose = JOY_RE.test(line) ? 'joy' : (WORRY_RE.test(line) ? 'worry' : null);
+    sp.poses = pose ? [{ type: pose, at: 0.3, dur: Math.max(1, dur - 0.6) }] : [];
+    ot.poses = [];
+    // প্রতি তৃতীয় দৃশ্যে বক্তা একটু হাঁটে
+    const walk = i % 3 === 1;
+    const dir = speakerIdx === 0 ? 70 : -70;
+    const moves = walk ? [{ who: sp.id, from: sp.x, to: sp.x + dir, t0: 0.2, t1: Math.max(0.5, dur - 0.5) }] : [];
+    const scene = {
+      start: cursor, dur, setting, label: '',
+      characters: [sp, ot],
+      moves,
+      bubbles: [{ speaker: sp.id, text: line, start: 0.3, end: Math.max(0.6, dur - 0.3) }],
+    };
+    cursor += dur;
+    return scene;
+  });
+}
+
+// ---------- ছবি আঁকা ----------
+function buildChar(c, ci) {
+  const skin = c.skin || '#f5c79a', hair = c.hair || '#2b1d14', out = c.outfit || '#ff6b6b';
+  return '<g class="outer" data-ci="'+ci+'"><g class="inner">' +
+    '<g class="legL"><rect x="-23" y="0" width="46" height="180" rx="23" fill="#1e293b"/></g>' +
+    '<g class="legR"><rect x="-23" y="0" width="46" height="180" rx="23" fill="#1e293b"/></g>' +
+    '<rect x="-80" y="-400" width="160" height="220" rx="40" fill="'+out+'"/>' +
+    '<g class="armL"><rect x="-17" y="0" width="34" height="170" rx="17" fill="'+out+'"/></g>' +
+    '<g class="armR"><rect x="-17" y="0" width="34" height="170" rx="17" fill="'+out+'"/></g>' +
+    '<g class="head">' +
+      '<circle r="90" fill="'+skin+'"/>' +
+      '<path d="M-92,-8 Q-100,-100 0,-100 Q100,-100 92,-8 Q60,-58 0,-56 Q-60,-58 -92,-8Z" fill="'+hair+'"/>' +
+      '<g class="eyes"><ellipse cx="-32" cy="5" rx="11" ry="15" fill="#1e1b4b"/><ellipse cx="32" cy="5" rx="11" ry="15" fill="#1e1b4b"/></g>' +
+      '<ellipse class="mouth" cx="0" cy="50" rx="18" ry="3" fill="#7c2d12"/>' +
+      '<path class="sweat" d="M72,-30 q14,26 0,38 q-14,-12 0,-38z" fill="#7dd3fc" opacity="0"/>' +
+    '</g></g></g>';
+}
+
+function charX(c, s, t) {
+  let x = c.x;
+  (s.moves||[]).forEach(m => {
+    if (m.who === c.id && t >= m.t0) {
+      const p = easeInOut((t - m.t0) / Math.max(0.001, m.t1 - m.t0));
+      x = m.from + (m.to - m.from) * p;
+    }
+  });
+  return x;
+}
+function walking(c, s, t) { return (s.moves||[]).some(m => m.who === c.id && t >= m.t0 && t <= m.t1); }
+
+function setScenes(list, totalSec) {
+  scenes = list; total = totalSec;
+  layer.innerHTML = '';
+  refs = list.map(s => {
+    const set = SET[s.setting] || SET.street;
+    const chars = s.characters || [];
+    const svgInner = set.props +
+      '<rect x="0" y="'+FEET+'" width="'+W+'" height="'+(H-FEET)+'" fill="'+set.ground+'"/>' +
+      chars.map((c,ci) => buildChar(c,ci)).join('');
+    const bubbles = (s.bubbles||[]).map(b => '<div class="bubble">'+esc(b.text)+'</div>').join('');
+    const d = document.createElement('div');
+    d.className = 'scene';
+    d.style.background = 'linear-gradient('+set.sky[0]+','+set.sky[1]+')';
+    d.innerHTML = '<div class="cam"><svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+svgInner+'</svg>' +
+      bubbles + '<div class="label">'+esc(s.label||'')+'</div></div>';
+    layer.appendChild(d);
+    return { el:d, cam:d.querySelector('.cam'), bubbles:Array.from(d.querySelectorAll('.bubble')) };
+  });
+}
+
+function updateChar(root, c, ci, x, s, t) {
+  const o = root.querySelector('.outer[data-ci="'+ci+'"]');
+  if (!o) return;
+  const q = sel => o.querySelector(sel);
+  const walk = walking(c, s, t);
+  const ph = Math.sin(2*Math.PI*t*2);
+  const bob = walk ? 6*Math.abs(ph) : 0;
+  let armL = walk ? -12*ph : -4, armR = walk ? 12*ph : 4;
+  const legL = walk ? 18*ph : 0, legR = walk ? -18*ph : 0;
+  let tilt = 0, hop = 0, sweatOn = 0, sweatY = 0;
+  (c.poses||[]).forEach(p => {
+    if (t < p.at || t >= p.at + p.dur) return;
+    const k = t - p.at;
+    if (p.type === 'joy') { const j = Math.min(k/0.4,1); armL = 160*j; armR = -160*j; if (k < 0.6) hop = -14*Math.sin(Math.PI*k/0.6); }
+    if (p.type === 'worry') { tilt = -6; sweatOn = 1; sweatY = (k%1)*40; }
+  });
+  const blink = t % 3.6;
+  const eyeSY = (blink > 3.3 && blink < 3.42) ? 0.1 : 1;
+  const breathe = 1 + 0.012*Math.sin(2*Math.PI*t*0.5);
+  const speaking = (s.bubbles||[]).some(b => b.speaker === c.id && t >= (b.start ?? 0) && t <= (b.end ?? (s.dur-0.3)));
+
+  o.setAttribute('transform', 'translate('+x+','+(FEET-bob+hop)+')');
+  o.querySelector('.inner').setAttribute('transform', 'scale(1,'+breathe+')');
+  q('.legL').setAttribute('transform', 'translate(-40,-180) rotate('+legL+')');
+  q('.legR').setAttribute('transform', 'translate(40,-180) rotate('+legR+')');
+  q('.armL').setAttribute('transform', 'translate(-80,-370) rotate('+armL+')');
+  q('.armR').setAttribute('transform', 'translate(80,-370) rotate('+armR+')');
+  q('.head').setAttribute('transform', 'translate(0,-490) rotate('+tilt+')');
+  q('.eyes').setAttribute('transform', 'translate(0,5) scale(1,'+eyeSY+') translate(0,-5)');
+  q('.mouth').setAttribute('ry', speaking ? (Math.floor(t/0.15)%2 === 0 ? 12 : 3) : 3);
+  q('.sweat').setAttribute('opacity', sweatOn);
+  q('.sweat').setAttribute('transform', 'translate(0,'+sweatY+')');
+}
+
+function updateBubble(el, b, s, t, xs, chars) {
+  const st = b.start ?? 0, en = b.end ?? (s.dur-0.3);
+  if (t < st || t > en) { el.style.opacity = 0; return; }
+  const idx = chars.findIndex(c => c.id === b.speaker);
+  const sx = idx >= 0 ? xs[idx] : 540;
+  const bx = clamp(sx, 490, 590);
+  const tx = clamp(sx - bx, -400, 400);
+  const p = Math.min((t-st)/0.35, 1);
+  el.style.left = (bx-430)+'px';
+  el.style.setProperty('--tx', tx+'px');
+  el.style.transform = 'scale('+(0.6+0.4*easeBack(p))+')';
+  el.style.opacity = Math.min(1, (en-t)/0.3);
+}
+
+function updateCaption(t) {
+  const cap = document.getElementById('cap');
+  let text = '';
+  for (const s of scenes) {
+    if (t < s.start || t >= s.start + s.dur) continue;
+    for (const b of (s.bubbles || [])) {
+      const st = b.start ?? 0, en = b.end ?? (s.dur - 0.3);
+      if (t >= st && t <= en) text = b.text;
+    }
+  }
+  if (text) { cap.textContent = text; cap.style.display = 'block'; }
+  else { cap.style.display = 'none'; }
+}
+
+let activeIdx = -1;
+function seek(t) {
+  try { seekInner(t); }
+  catch (e) { statusEl.innerHTML = '<span class="err">ত্রুটি: ' + esc(e.message) + '</span>'; }
+}
+
+function seekInner(t) {
+  bar.style.width = Math.min(t/total,1)*100+'%';
+  updateCaption(t);
+  let active = -1;
+  scenes.forEach((s, si) => {
+    const R = refs[si];
+    const lt = t - s.start, dur = s.dur;
+    if (lt < 0 || lt >= dur) { R.el.style.opacity = 0; return; }
+    active = si;
+    R.el.style.opacity = Math.min(lt/0.3, 1, (dur-lt)/0.3);
+    R.cam.style.transform = 'scale('+(1+0.04*lt/dur)+')';
+    const chars = s.characters || [];
+    const xs = chars.map(c => charX(c, s, t));
+    chars.forEach((c,ci) => updateChar(R.el, c, ci, xs[ci], s, t));
+    (s.bubbles||[]).forEach((b,bi) => updateBubble(R.bubbles[bi], b, s, t, xs, chars));
+  });
+  activeIdx = active;
+  hud.textContent = (active >= 0 ? 'দৃশ্য ' + (active+1) + '/' + scenes.length : 'শেষ') + ' · ' + t.toFixed(1) + ' সে.';
+}
+
+// ---------- নিয়ন্ত্রণ ----------
+function build() {
+  const text = $('#text').value.trim();
+  if (!text) { statusEl.innerHTML = '<span class="err">আগে গল্পের লেখা দাও।</span>'; return false; }
+  const plan = buildPlan(text);
+  if (!plan.length) { statusEl.innerHTML = '<span class="err">লেখা থেকে কোনো দৃশ্য হলো না।</span>'; return false; }
+  const sceneTotal = plan.reduce((a,s) => a + s.dur, 0);
+  const tot = audioLen > 0 ? Math.max(sceneTotal, audioLen) + 1 : sceneTotal + 1;
+  setScenes(plan, tot);
+  seek(0);
+  planEl.textContent = 'মোট ' + plan.length + 'টি দৃশ্য, মোট সময় প্রায় ' + tot.toFixed(0) + ' সেকেন্ড' + (audioLen > 0 ? ' (ভয়েস অনুযায়ী)' : ' (ভয়েস ছাড়া অনুমান)') + '।';
+  statusEl.textContent = 'দৃশ্য তৈরি হয়েছে। এখন চালাও বা রেকর্ড করো।';
+  return true;
+}
+
+// সময়: ভয়েস সচল থাকলে তার সময়, না হলে ঘড়ি (যাতে অ্যানিমেশন কখনো না থামে)
+function currentTime() {
+  if (audio.src && !audio.paused && !audio.ended && audio.currentTime > 0) return audio.currentTime;
+  return (performance.now() - startClock) / 1000;
+}
+
+function tick() {
+  if (!running) return;
+  const t = currentTime();
+  seek(t);
+  if (t >= total) { finish('শেষ হয়েছে।'); return; }
+  rafId = requestAnimationFrame(tick);
+}
+
+function play() {
+  if (!build()) return;
+  running = true;
+  startClock = performance.now();
+  if (audio.src) {
+    audio.currentTime = 0;
+    audio.play().catch(() => { statusEl.innerHTML = '<span class="err">ভয়েস চালু হয়নি। ভিডিও ঘড়ি অনুযায়ী চলবে।</span>'; });
+  }
+  cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(tick);
+  statusEl.textContent = 'চলছে...';
+}
+
+function finish(msg) {
+  running = false;
+  cancelAnimationFrame(rafId);
+  audio.pause();
+  if (recorder && recorder.state !== 'inactive') setTimeout(() => { if (recorder && recorder.state !== 'inactive') recorder.stop(); }, 500);
+  statusEl.textContent = msg;
+}
+
+async function startRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) {
+    statusEl.innerHTML = '<span class="err">এই ব্রাউজারে রেকর্ড সম্ভব নয়। কম্পিউটারের Chrome বা Edge ব্যবহার করো।</span>';
+    return;
+  }
+  if (!build()) return;
+  try {
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true });
+  } catch (e) {
+    statusEl.innerHTML = '<span class="err">রেকর্ড শুরু হয়নি: ' + esc(e.message) + '</span>';
+    return;
+  }
+  chunks = [];
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  recorder = new MediaRecorder(screenStream, { mimeType: mime });
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bangla-cartoon.webm';
+    a.click();
+    screenStream.getTracks().forEach(t => t.stop());
+    statusEl.textContent = 'ভিডিও ডাউনলোড হয়েছে (WebM)। MP4 লাগলে CloudConvert বা HandBrake দিয়ে কনভার্ট করো।';
+  };
+  recorder.start();
+  statusEl.textContent = 'ভিডিও তৈরি হচ্ছে... শেষ হলে নিজে থেকে ডাউনলোড হবে। (শেয়ার উইন্ডোতে এই ট্যাব আর "Share tab audio" বেছে নাও।)';
+  play();
+}
+
+audio.addEventListener('ended', () => { if (running) finish('ভয়েস শেষ হয়েছে।'); });
+
+$('#audio').addEventListener('change', () => {
+  const f = $('#audio').files[0];
+  if (!f) return;
+  audio.src = URL.createObjectURL(f);
+  audio.onloadedmetadata = () => {
+    audioLen = isFinite(audio.duration) ? audio.duration : 0;
+    build();
+    statusEl.textContent = 'ভয়েস যুক্ত হয়েছে। দৈর্ঘ্য ' + audioLen.toFixed(1) + ' সেকেন্ড। এখন চালাও বা রেকর্ড করো।';
+  };
+});
+
+$('#build').addEventListener('click', build);
+$('#play').addEventListener('click', play);
+$('#rec').addEventListener('click', startRecording);
+$('#stop').addEventListener('click', () => {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  finish('থামানো হয়েছে।');
+});
+
+$('#text').value = SAMPLE_TEXT;
+build();
+</script>
+</body>
+</html>
